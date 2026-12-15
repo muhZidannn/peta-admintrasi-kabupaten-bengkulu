@@ -1,0 +1,142 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Peta Penduduk Kota Bengkulu</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+body {font-family:Arial;margin:0;background:#f4f6f9;color:#202938}
+header {background:#173b63;color:white;padding:22px}
+.container {padding:20px;max-width:1200px;margin:auto}
+#map {height:550px;border-radius:12px}
+.card {background:white;padding:15px;margin:12px 0;border-radius:10px}
+table {width:100%;border-collapse:collapse}
+td,th {padding:10px;border-bottom:1px solid #ddd;text-align:left}
+</style>
+</head>
+<body>
+
+<header>
+<h1>Peta Persebaran Penduduk Kota Bengkulu</h1>
+<p>Jumlah dan Kepadatan Penduduk per Kecamatan</p>
+</header>
+
+<div class="container">
+<div class="card">
+<h2>Total Penduduk: 397.321 Jiwa</h2>
+<p>Jumlah Kecamatan: 9</p>
+</div>
+
+<div id="map"></div>
+
+<div class="card">
+<h2>Data Penduduk per Kecamatan</h2>
+<table>
+<thead>
+<tr>
+<th>Kecamatan</th>
+<th>Jumlah Penduduk</th>
+<th>Luas (km²)</th>
+<th>Kepadatan (jiwa/km²)</th>
+</tr>
+</thead>
+<tbody id="data"></tbody>
+</table>
+</div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+
+const kecamatan = [
+{name:"Selebar",penduduk:94911,luas:46.36},
+{name:"Kampung Melayu",penduduk:50442,luas:23.14},
+{name:"Gading Cempaka",penduduk:37595,luas:14.42},
+{name:"Ratu Agung",penduduk:49552,luas:11.02},
+{name:"Ratu Samban",penduduk:20656,luas:2.84},
+{name:"Singaran Pati",penduduk:40678,luas:14.44},
+{name:"Teluk Segara",penduduk:21330,luas:2.76},
+{name:"Sungai Serut",penduduk:25790,luas:13.53},
+{name:"Muara Bangkahulu",penduduk:56367,luas:23.18}
+];
+
+const format = n => n.toLocaleString("id-ID");
+
+const tbody = document.getElementById("data");
+
+kecamatan.forEach(k => {
+ const kepadatan = Math.round(k.penduduk/k.luas);
+ tbody.innerHTML += `
+ <tr>
+ <td>${k.name}</td>
+ <td>${format(k.penduduk)}</td>
+ <td>${k.luas}</td>
+ <td>${format(kepadatan)}</td>
+ </tr>`;
+});
+
+const map = L.map('map').setView([-3.80,102.29],11);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+attribution:'© OpenStreetMap'
+}).addTo(map);
+
+const warna = d =>
+ d > 5000 ? '#e31a1c' :
+ d > 3000 ? '#fd8d3c' :
+ d > 2000 ? '#fecc5c' : '#ffffb2';
+
+fetch('https://geodata.ucdavis.edu/gadm/gadm4.1/json/gadm41_IDN_3.json')
+.then(response => response.json())
+.then(json => {
+
+const features = json.features.filter(f =>
+ (f.properties.NAME_1 || '').toLowerCase().includes('bengkulu') &&
+ (f.properties.NAME_2 || '').toLowerCase().includes('bengkulu')
+);
+
+const geo = L.geoJSON(features,{
+style: function(feature){
+ const raw = feature.properties.NAME_3;
+ const k = kecamatan.find(x =>
+ x.name.toLowerCase() === raw.toLowerCase() ||
+ (x.name === 'Muara Bangkahulu' && raw === 'Muara Bangka Hulu')
+ );
+ const d = k ? k.penduduk/k.luas : 0;
+
+ return {
+ fillColor:warna(d),
+ color:'#34495e',
+ weight:1.5,
+ fillOpacity:0.7
+ };
+},
+onEachFeature:function(feature,layer){
+ const raw = feature.properties.NAME_3;
+ const k = kecamatan.find(x =>
+ x.name.toLowerCase() === raw.toLowerCase() ||
+ (x.name === 'Muara Bangkahulu' && raw === 'Muara Bangka Hulu')
+ );
+
+ if(k){
+ layer.bindPopup(`
+ <b>Kecamatan ${k.name}</b><br>
+ Jumlah Penduduk: ${format(k.penduduk)} jiwa<br>
+ Luas: ${k.luas} km²<br>
+ Kepadatan: ${format(Math.round(k.penduduk/k.luas))} jiwa/km²
+ `);
+ layer.bindTooltip(k.name);
+ }
+}
+}).addTo(map);
+
+if(geo.getBounds().isValid()) map.fitBounds(geo.getBounds());
+
+})
+.catch(error => console.error("Gagal memuat batas wilayah:",error));
+
+</script>
+</body>
+</html>
